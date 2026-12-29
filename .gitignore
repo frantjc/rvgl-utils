@@ -7,7 +7,4 @@
 # mise
 .mise/
 
-# mkdocs
-site/
-
 .env
