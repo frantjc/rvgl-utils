@@ -4,26 +4,24 @@ Tools for tracking scores in [RVGL](https://rvgl.org/) sessions.
 
 ## Install
 
-From a [release](https://github.com/frantjc/rvgl-utils/releases).
-
-Using `brew`:
+With [Homebrew](https://brew.sh), from [frantjc/homebrew-tap](https://github.com/frantjc/homebrew-tap):
 
 ```sh
 brew install --cask frantjc/tap/rvglsm
 ```
 
-Using `go`:
+With Go:
 
 ```sh
-go install github.com/frantjc/rvgl-utils/cmd/rvglsm
+go install github.com/frantjc/rvgl-utils/cmd/rvglsm@latest
 ```
 
-From source:
+Or download a binary for your platform from the [latest GitHub release](https://github.com/frantjc/rvgl-utils/releases/latest).
+
+Check that it works:
 
 ```sh
-git clone https://github.com/frantjc/rvgl-utils
-cd rvgl-utils
-make install
+rvglsm --version
 ```
 
 ## Use
@@ -62,18 +60,26 @@ For a full list of available flags:
 rvglsm --help
 ```
 
+<!-- rvglsm --help -->
+
 ```
 Usage:
   rvglsm [flags]
 
 Flags:
-  -x, --exclude count          Number of races at the beginning of the session to exclude
-  -H, --handicap stringToInt   Handicap to apply (default [])
-  -h, --help                   Help for rvglsm
-      --include-ai             Score AI players
-      --laps int               Set NLaps in default profile.ini and exit
-      --prefpath string        RVGL -prefpath to search for the session in
-      --session string         Name of the session to resolve instead of using the latest one
-  -s, --sink string            URL of the sink to send updates to (e.g. a Discord webhook URL)
-      --version                Version for rvglsm
+  -x, --exclude count                Number of races at the beginning of the session to exclude
+      --extra-pts-per-race int       Extra points to award per race
+  -H, --handicap stringToInt         Handicap to apply (default [])
+  -h, --help                         Help for rvglsm
+      --include-ai                   Score AI players
+      --interval int                 Interval at which to reset points
+      --laps int                     Set NLaps in default profile.ini and exit
+  -M, --multiplier stringToFloat64   Multiplier to apply (default [])
+  -m, --multipliers string           Multipliers to apply (default "rvglsm/multipliers.json")
+      --prefpath string              RVGL -prefpath to search for the session in
+      --session string               Name of the session to resolve instead of using the latest one
+  -s, --sink string                  URL of the sink to send updates to (e.g. a Discord webhook URL)
+      --version                      Version for rvglsm
 ```
+
+<!-- /rvglsm --help -->

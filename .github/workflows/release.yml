@@ -11,11 +11,15 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: frantjc/actions/setup-tool@v1
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v4
         with:
-          repository: dagger/dagger
-          version: v0.19.9
-      - env:
+          install_args: dagger
+      - name: Dagger release
+        env:
           GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-        run: dagger call release
+        run: >-
+          dagger call release
+          --github-repo=${{ github.repository }}
+          --github-token=env://GITHUB_TOKEN
+          --brew

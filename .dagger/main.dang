@@ -1,0 +1,127 @@
+"""
+Development tasks for rvgl-utils: testing, building and releasing.
+"""
+type RvglUtilsDev {
+  """
+  Builds the rvglsm binary.
+  """
+  binary(
+    ws: Workspace!,
+    version: String! = "v0.0.0-unknown",
+    goarch: String! = "",
+    goos: String! = "",
+  ): File! {
+    go(ws, gitignore: true).build(
+      pkg: "./cmd/rvglsm",
+      ldflags: "-s -w -X main.version=" + version,
+      goos: goos,
+      goarch: goarch,
+    )
+  }
+
+  """
+  Builds the rvglsm binary.
+  """
+  build(ws: Workspace!): Void @check {
+    binary(ws).sync
+    null
+  }
+
+  """
+  doc with `cmd --help`, as ctr runs it, between the "<!-- cmd --help -->"
+  and "<!-- /cmd --help -->" markers in it. path names doc in errors.
+  """
+  let withHelp(path: String!, doc: String!, ctr: Container!, cmd: [String!]!): String! {
+    let start = `<!-- ${cmd.join(" ")} --help -->`
+    let end = `<!-- /${cmd.join(" ")} --help -->`
+
+    let head = doc.split(start, limit: 2)
+    if (head.length != 2) {
+      raise `${path} has no "${start}" marker`
+    }
+    let tail = head[1].split(end, limit: 2)
+    if (tail.length != 2) {
+      raise `${path} has no "${end}" marker after "${start}"`
+    }
+
+    let help = ctr.withExec(cmd + ["--help"]).stdout
+
+    head[0]! + start + "\n\n```\n" + help + "```\n\n" + end + tail[1]!
+  }
+
+  """
+  Writes `rvglsm --help`, and that of each of its commands, run with HOME as
+  "~" so that defaults under it read as such, between their
+  "<!-- rvglsm ... --help -->" and "<!-- /rvglsm ... --help -->" markers in the
+  docs.
+  """
+  docs(ws: Workspace!): Changeset! @generate {
+    let readme = "README.md"
+
+    let src = ws.directory("/", include: [readme])
+    let ctr = wolfi
+      .container
+      .withFile("/usr/local/bin/rvglsm", binary(ws), permissions: 493)
+      .withEnvVariable("HOME", "~")
+
+    src
+      .withNewFile(readme, withHelp(readme, src.file(readme).contents, ctr, ["rvglsm"]))
+      .changes(src)
+  }
+
+  """
+  Creates a GitHub release for the latest tag with binaries for each
+  supported platform, optionally publishing a Homebrew cask for it.
+  """
+  @cache(policy: FunctionCachePolicy.NEVER)
+  release(
+    ws: Workspace!,
+    githubToken: Secret!,
+    githubRepo: String! = "",
+    brew: Boolean! = false,
+  ): Void {
+    let parts = githubRepo.split("/", limit: 2)
+    if (parts.length != 2) {
+      raise `expected org/repo format, got "${githubRepo}"`
+    }
+    let repo = parts[1] ?? ""
+
+    let src = ws.directory(".", gitignore: true)
+    let tag = src.asGit.latest.ref.trimPrefix("refs/tags/")
+
+    let assets = [] :: [File!]!
+    ["linux", "darwin"].each { goos =>
+      ["amd64", "arm64"].each { goarch =>
+        let bin = binary(ws, version: tag, goarch: goarch, goos: goos)
+        if (goos == "linux") {
+          bin = upx.pack(bin)
+        }
+
+        assets += [
+          archive
+            .tar(
+              src
+                .filter(include: ["README.md", "LICENSE"])
+                .withFile(repo, bin),
+              gzip: true,
+            )
+            .withName(`${repo}-${tag}-${goos}-${goarch}.tar.gz`),
+        ]
+      }
+    }
+
+    let release = gh(githubToken).release(githubRepo, tag)
+
+    release.create(draft: true, generateNotes: true)
+
+    release.upload(assets, clobber: true)
+
+    if (brew) {
+      homebrew.cask(githubToken, githubRepo, tag)
+    }
+
+    release.edit(latest: true)
+
+    null
+  }
+}
